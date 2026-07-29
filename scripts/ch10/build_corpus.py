@@ -8,9 +8,11 @@ import asyncio
 import json
 import pathlib
 import random
+import re
 
 from pydantic import BaseModel
 
+from app.core import llm
 from app.core.llm import get_chat_model
 from app.core.taxonomy import LABEL2ID, TOPIC_CLASSES, terminology_table
 from app.db import repository
@@ -73,26 +75,32 @@ async def clean_texts(texts: list[str], concurrency: int = 8) -> list[str]:
 
 
 async def simulate(name: str, need: int) -> list[dict]:
-    model = get_chat_model().with_structured_output(_SimBatch)
+    # 该上游对「嵌套数组」的 function calling 不稳(只回正文不吐 tool_calls),
+    # 改成逐行出题:一行一条、本地清洗,不依赖 JSON 也不依赖 tool_calls。
+    plain = get_chat_model()
     out: list[dict] = []
     misses = 0
     while len(out) < need and misses < 5:
         n = min(SIM_BATCH, need - len(out))
-        try:
-            r: _SimBatch = await model.ainvoke(SIMULATE_PROMPT.format(
-                n=n, name=name, terminology=terminology_table()))
-        except Exception as e:
-            print(f"[simulate] {name} 一批失败({type(e).__name__}),重试(misses={misses + 1})")
-            misses += 1
-            continue
+        prompt = SIMULATE_PROMPT.format(
+            n=n, name=name, terminology=terminology_table())
         got = 0
-        for it in r.items:
-            labels = [lb for lb in it.labels if lb in LABEL2ID]
-            if name not in labels:
-                labels = [name] + labels
-            if it.text.strip():
-                out.append({"text": it.text.strip(), "labels": labels, "origin": "simulated"})
+        try:
+            raw = await plain.ainvoke(
+                prompt + f"\n5. 直接输出 {n} 条问题,一行一条,不要编号、不要解释、不要任何前缀。")
+            text = raw.content if isinstance(raw.content, str) else ""
+            for line in text.splitlines():
+                s = line.strip().strip('"').strip()
+                s = re.sub(r"^[\-\*\d\.\)、\s]+", "", s)
+                if len(s) < 4 or "JSON" in s or s.startswith("{"):
+                    continue
+                out.append({"text": s, "labels": [name], "origin": "simulated"})
                 got += 1
+                if got >= n:
+                    break
+        except Exception as e:
+            print(f"[simulate] {name} 一批失败({type(e).__name__}),重试(misses={misses + 1})",
+                  flush=True)
         misses = misses + 1 if got == 0 else 0
     return out[:need]
 

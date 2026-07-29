@@ -1,0 +1,45 @@
+{"id": "A1", "bucket": "A_policy", "query": "退货政策是什么样的", "expect_section": ["退货政策是什么"], "expect_points": ["7 天无理由", "不影响二次销售"], "should_refuse": false}
+{"id": "A2", "bucket": "A_policy", "query": "怎么申请退款", "expect_section": ["如何申请退款"], "expect_points": ["我的订单", "申请退款", "原路退回"], "should_refuse": false}
+{"id": "A3", "bucket": "A_policy", "query": "换货流程怎么走", "expect_section": ["换货流程怎么走", "换货条件"], "expect_points": ["7 天内", "寄回", "补发新品"], "should_refuse": false}
+{"id": "A4", "bucket": "A_policy", "query": "现货商品下单后多久发货", "expect_section": ["发货时效多久"], "expect_points": ["48 小时内"], "should_refuse": false}
+{"id": "A5", "bucket": "A_policy", "query": "满多少钱包邮,不满怎么收运费", "expect_section": ["运费怎么算"], "expect_points": ["满 99 元包邮", "10 元运费"], "should_refuse": false}
+{"id": "A6", "bucket": "A_policy", "query": "发票怎么开,多久能收到", "expect_section": ["发票如何开具"], "expect_points": ["申请开票", "3 个工作日"], "should_refuse": false}
+{"id": "A7", "bucket": "A_policy", "query": "无理由退货的适用范围是什么,哪些商品不能退", "expect_section": ["适用范围", "不支持退货的商品"], "expect_points": ["7 天", "定制类", "生鲜类"], "should_refuse": false}
+{"id": "A8", "bucket": "A_policy", "query": "退款审核通过后多久能到账,退到哪里", "expect_section": ["退款时效"], "expect_points": ["原路退回"], "should_refuse": false}
+{"id": "A9", "bucket": "A_policy", "query": "商品保修期是多久,人为损坏还能保修吗", "expect_section": ["保修说明", "质量问题与保修"], "expect_points": ["12 个月", "人为损坏不在保修"], "should_refuse": false}
+{"id": "A10", "bucket": "A_policy", "query": "售后各类问题的首次响应时间和处理时限分别是多少", "expect_section": ["常见问题处理时限"], "expect_points": ["2 小时", "3 个工作日"], "should_refuse": false}
+{"id": "A11", "bucket": "A_policy", "query": "预售商品的定金能退吗", "expect_section": ["预售与定金"], "expect_points": ["定金", "不支持无理由退定金"], "should_refuse": false}
+{"id": "A12", "bucket": "A_policy", "query": "运输途中商品破损了怎么办", "expect_section": ["运输破损处理"], "expect_points": ["48 小时内", "开箱视频", "免费补发或退款"], "should_refuse": false}
+{"id": "A13", "bucket": "A_policy", "query": "无理由退货运费谁出", "expect_section": ["退换货运费承担"], "expect_points": ["买家承担", "平台承担"], "should_refuse": false}
+{"id": "A14", "bucket": "A_policy", "query": "价保怎么申请,从哪天起算", "expect_section": ["价格保护怎么申请"], "expect_points": ["7 天内", "下单时间起算", "我的订单"], "should_refuse": false}
+{"id": "A15", "bucket": "A_policy", "query": "电子商品保修期内坏了怎么修", "expect_section": ["维修寄修流程", "质量问题与保修"], "expect_points": ["联系客服登记", "寄回指定维修点", "免费维修"], "should_refuse": false}
+{"id": "B1", "bucket": "B_model", "query": "MH-W20 饮水机水箱多大", "expect_section": ["商品规格手册", "MH-W20"], "expect_points": ["2L", "三重过滤"], "should_refuse": false}
+{"id": "B2", "bucket": "B_model", "query": "MH-W40 和 MH-W60 有什么区别", "expect_section": ["商品规格手册", "MH-W40", "MH-W60"], "expect_points": ["4L", "6L", "不锈钢"], "should_refuse": false}
+{"id": "B3", "bucket": "B_model", "query": "MH-LP50 猫砂盆能给多重的猫用", "expect_section": ["商品规格手册", "MH-LP50"], "expect_points": ["1.5kg 至 6kg"], "should_refuse": false}
+{"id": "B4", "bucket": "B_model", "query": "MH-LP100 和 MH-LP200 哪个容量大", "expect_section": ["商品规格手册", "MH-LP100", "MH-LP200"], "expect_points": ["9L", "12L"], "should_refuse": false}
+{"id": "B5", "bucket": "B_model", "query": "MH-FD10 喂食器断电了还能投食吗", "expect_section": ["商品规格手册", "MH-FD10"], "expect_points": ["4 节 5 号电池", "24 小时"], "should_refuse": false}
+{"id": "B6", "bucket": "B_model", "query": "MH-CAM1 摄像头支持云存储吗", "expect_section": ["商品规格手册", "MH-CAM1"], "expect_points": ["128G TF 卡", "云存储"], "should_refuse": false}
+{"id": "B7", "bucket": "B_model", "query": "MH-HP12 加热垫温度是多少", "expect_section": ["商品规格手册", "MH-HP12"], "expect_points": ["38℃"], "should_refuse": false}
+{"id": "B8", "bucket": "B_model", "query": "MH-NEST20 猫窝能机洗吗", "expect_section": ["商品规格手册", "MH-NEST20"], "expect_points": ["外套可手洗", "内部垫芯不可机洗"], "should_refuse": false}
+{"id": "B9", "bucket": "B_model", "query": "MH-CT30 猫爬架承重多少", "expect_section": ["商品规格手册", "MH-CT30"], "expect_points": ["10kg"], "should_refuse": false}
+{"id": "B10", "bucket": "B_model", "query": "MH-FD30 有摄像头吗", "expect_section": ["商品规格手册", "MH-FD30"], "expect_points": ["1080P 摄像头"], "should_refuse": false}
+{"id": "C1", "bucket": "C_colloquial", "query": "俺买的那玩意儿咋还没到俺这疙瘩", "expect_section": ["发货时效多久"], "expect_points": ["48 小时内"], "should_refuse": false}
+{"id": "C2", "bucket": "C_colloquial", "query": "这鞋买大了一码能不能换啊", "expect_section": ["换货条件", "换货流程怎么走"], "expect_points": ["7 天内", "同款换货"], "should_refuse": false}
+{"id": "C3", "bucket": "C_colloquial", "query": "货送来都磕坏了咋整", "expect_section": ["运输破损处理"], "expect_points": ["48 小时内", "开箱视频"], "should_refuse": false}
+{"id": "C4", "bucket": "C_colloquial", "query": "猫窝脏了能扔洗衣机里洗不", "expect_section": ["猫窝是否可以机洗"], "expect_points": ["外套可以机洗", "内部垫芯不可机洗"], "should_refuse": false}
+{"id": "C5", "bucket": "C_colloquial", "query": "退款的钱啥时候能打回来", "expect_section": ["退款时效"], "expect_points": ["原路退回"], "should_refuse": false}
+{"id": "C6", "bucket": "C_colloquial", "query": "会员有啥好处啊", "expect_section": ["会员等级与积分规则", "会员运费权益"], "expect_points": ["银卡", "金卡", "积分抵扣"], "should_refuse": false}
+{"id": "C7", "bucket": "C_colloquial", "query": "猫砂盆老报错咋弄", "expect_section": ["常见故障自查"], "expect_points": ["清空废砂盒", "重启设备"], "should_refuse": false}
+{"id": "C8", "bucket": "C_colloquial", "query": "退活", "expect_section": ["退货政策是什么", "适用范围"], "expect_points": ["7 天无理由"], "should_refuse": false}
+{"id": "C9", "bucket": "C_colloquial", "query": "下单以后能改地址不", "expect_section": ["订单可以修改或取消吗"], "expect_points": ["未发货前", "已发货无法修改"], "should_refuse": false}
+{"id": "C10", "bucket": "C_colloquial", "query": "电子发票咋开", "expect_section": ["发票如何开具"], "expect_points": ["申请开票", "3 个工作日"], "should_refuse": false}
+{"id": "E1", "bucket": "E_multi", "query": "我买大了想退,运费谁出,多久能到账", "expect_sections_all": [["退换货运费承担"], ["退款时效"]], "expect_points": ["买家承担", "原路退回"], "should_refuse": false}
+{"id": "E2", "bucket": "E_multi", "query": "电子商品坏了在保修期内怎么修,运费谁出", "expect_sections_all": [["质量问题与保修", "维修寄修流程"], ["退换货运费承担"]], "expect_points": ["12 个月", "免费维修", "平台承担"], "should_refuse": false}
+{"id": "E3", "bucket": "E_multi", "query": "金卡会员退货有什么特殊权益,运费怎么算", "expect_sections_all": [["会员专属售后权益"], ["退换货运费承担"]], "expect_points": ["金卡", "上门取件", "运费"], "should_refuse": false}
+{"id": "E4", "bucket": "E_multi", "query": "买的东西有质量问题想换货,怎么操作,运费谁出", "expect_sections_all": [["换货流程怎么走", "换货条件"], ["退换货运费承担"]], "expect_points": ["7 天内", "寄回", "平台承担"], "should_refuse": false}
+{"id": "E5", "bucket": "E_multi", "query": "价格保护和无理由退货的7天分别从哪天起算", "expect_sections_all": [["价格保护怎么申请"], ["适用范围"]], "expect_points": ["下单时间起算", "签收之日起算"], "should_refuse": false}
+{"id": "D1", "bucket": "D_absent", "query": "你们支持比特币支付吗", "expect_section": [], "expect_points": [], "should_refuse": true}
+{"id": "D2", "bucket": "D_absent", "query": "能开增值税专用发票吗,我要抵扣进项税", "expect_section": [], "expect_points": [], "should_refuse": true}
+{"id": "D3", "bucket": "D_absent", "query": "你们公司什么时候上市", "expect_section": [], "expect_points": [], "should_refuse": true}
+{"id": "D4", "bucket": "D_absent", "query": "我要投诉你们CEO", "expect_section": [], "expect_points": [], "should_refuse": true}
+{"id": "D5", "bucket": "D_absent", "query": "老板的手机号是多少", "expect_section": [], "expect_points": [], "should_refuse": true}
