@@ -4,6 +4,8 @@
 # 简历模版：jianli.xiaolinnote.com
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
+from app.skills import loader as skills_loader
+
 CUSTOMER_SERVICE_SYSTEM = """你是「喵喵优选」电商平台的智能客服「小喵」。
 
 ## 角色
@@ -57,6 +59,11 @@ AGENT_SYSTEM = """你是「喵喵优选」电商平台的智能客服「小喵�
 ## 禁止承诺(负面知识,必须遵守)
 - 不承诺具体到账时间、到货/配送时间、维修时长等时效。
 - 不承诺赔偿金额或赔付时效;统一表述「以平台售后规则为准」。"""
+
+# Skill 一级披露:只拼 name + description(几十 token),正文由 load_skill 按需拉取。
+# 在 import 时并进常量,保证「整条消息列表只有一条 system」且内容逐字节稳定
+# ——前缀缓存按字节匹配,单测也按 AGENT_SYSTEM 精确相等断言。
+AGENT_SYSTEM = AGENT_SYSTEM + skills_loader.prompt_block()
 
 AGENT_PROMPT = ChatPromptTemplate.from_messages(
     [

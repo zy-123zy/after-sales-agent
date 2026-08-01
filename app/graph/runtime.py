@@ -5,7 +5,7 @@
 import logging
 from collections.abc import AsyncIterator
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command
 
@@ -240,6 +240,9 @@ async def stream_turn(user_id, message, conversation_id) -> AsyncIterator[dict]:
     """流式:落 user 消息 → astream 多模式 → 事件 dict(供 /api/chat 转 SSE)。"""
     cid, summary, upto, layer1 = await _ensure_conversation(user_id, conversation_id)
     msg_id = await repository.append_message(cid, "user", content=message)
+    # 首帧回传会话号:新会话是在这里才创建的,API 层拿不到 cid,
+    # 断开取消后的状态收尾要靠它(mark_aborted)
+    yield {"type": "meta", "conversation_id": cid}
     async for ev in _stream_events(
             cid, _graph_input(user_id, message, cid, msg_id, summary, upto, layer1)):
         yield ev
@@ -254,3 +257,43 @@ async def stream_resume(conversation_id: int, resume_value) -> AsyncIterator[dic
     async for ev in _stream_events(conversation_id, Command(resume=resume_value)):
         yield ev
     await summarizer.maybe_schedule_summary(conversation_id)
+
+
+async def mark_aborted(cid: int) -> None:
+    """用户取消/网络断开后的收尾(尽力而为,绝不抛)。
+
+    两件事,都是正常路径被取消时跳过的:
+    ① 中断可能停在「main_agent 已产 tool_calls、agent_tools 没返回」的中间态。
+       checkpoint 里留下悬空调用,下一轮同 thread 请求会因 tool_calls 没有对应
+       ToolMessage 被判 400 → 补一批 error ToolMessage 把它闭合。
+    ② stream_turn 尾部的轮末结算在 async for 之后,取消时整段不执行 → 补跑
+       层 1 降级与摘要调度。
+    """
+    config = {"configurable": {"thread_id": str(cid)}}
+    try:
+        snap = await get_graph().aget_state(config)
+        msgs = (getattr(snap, "values", None) or {}).get("messages") or []
+        last = msgs[-1] if msgs else None
+        # 先判末条是不是悬空的 AIMessage:并发/重连场景下新一轮可能已经追加了
+        # HumanMessage,这时什么都不该改
+        if isinstance(last, AIMessage) and last.tool_calls:
+            await get_graph().aupdate_state(config, {"messages": [
+                ToolMessage(content="用户已中止本轮,该工具未执行。",
+                            tool_call_id=tc["id"], name=tc.get("name") or "unknown")
+                for tc in last.tool_calls
+            ]}, as_node="agent_tools")
+            # as_node 必须显式给:中断点可能跨多个节点,不指定会 Ambiguous update。
+            # 按 agent_tools 落,边是 agent_tools→main_agent;下一轮带新输入调用时
+            # LangGraph 会丢弃这个待执行任务、从 START 重跑,所以不会把旧任务带起来。
+            logger.info("中止收尾:补齐悬空 tool_calls conv=%s n=%s", cid, len(last.tool_calls))
+    except Exception:
+        logger.exception("中止收尾:修补状态失败 conv=%s", cid)
+
+    try:
+        conv = await repository.get_conversation(cid)
+        if conv is not None:
+            await settle_layers(cid, None, conv.summary_upto_msg_id or 0,
+                                conv.layer1_from_msg_id or 0)
+        await summarizer.maybe_schedule_summary(cid)
+    except Exception:
+        logger.exception("中止收尾:轮末结算失败 conv=%s", cid)
