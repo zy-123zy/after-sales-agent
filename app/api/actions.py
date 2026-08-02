@@ -2,14 +2,12 @@
 # 后端八股网站：xiaolincoding.com
 # Agent网站：xiaolinnote.com
 # 简历模版：jianli.xiaolinnote.com
-import json
 import logging
-from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.sse import stream_response
 from app.db import repository
 from app.graph import runtime
 from app.schemas.actions import (
@@ -22,10 +20,6 @@ from app.schemas.actions import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
-def _sse(payload: dict) -> str:
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 @router.post("/api/actions/create-ticket", response_model=CreateTicketResponse)
@@ -53,38 +47,12 @@ async def create_refund_action(req: CreateRefundRequest) -> CreateRefundResponse
 
 
 @router.post("/api/actions/resume")
-async def resume_action(req: ResumeRequest):
+async def resume_action(req: ResumeRequest, request: Request):
     """中断续跑(SSE,事件与 /api/chat 同构):订单选择器点选回 order_id;
-    工单预览卡回 confirmed(ch08,resume 值为 {"confirmed": bool},agent_tools 按此放行/拒绝)。"""
+    工单预览卡回 confirmed(ch08,resume 值为 {"confirmed": bool},agent_tools 按此放行/拒绝)。
+    驱动与首轮共用 sse.stream_response:断开同样会取消图执行并收尾。"""
     if req.order_id is None and req.confirmed is None:
         raise HTTPException(status_code=400, detail="order_id 与 confirmed 至少传一个")
     resume_value = req.order_id if req.order_id is not None else {"confirmed": bool(req.confirmed)}
-
-    async def event_stream() -> AsyncIterator[str]:
-        try:
-            async for ev in runtime.stream_resume(req.conversation_id, resume_value):
-                if ev["type"] == "tool":
-                    yield _sse({"event": "tool", "name": ev["name"]})
-                elif ev["type"] == "delta":
-                    yield _sse({"delta": ev["text"]})
-                elif ev["type"] == "citations":
-                    yield _sse({"event": "citations", "items": ev["items"]})
-                elif ev["type"] == "actions":
-                    yield _sse({"event": "actions", "items": ev["items"]})
-                elif ev["type"] == "interrupt":
-                    yield _sse({"event": "interrupt",
-                                **{k: v for k, v in ev.items() if k != "type"}})
-                elif ev["type"] == "done":
-                    yield _sse({"event": "done", "conversation_id": ev["conversation_id"]})
-        except runtime.ConversationNotFound:
-            yield "event: error\n"
-            yield _sse({"message": "会话不存在"})
-            return
-        except Exception:
-            logger.exception("续跑失败 conv=%s", req.conversation_id)
-            yield "event: error\n"
-            yield _sse({"message": "上游暂时不可用,请稍后重试"})
-            return
-        yield "data: [DONE]\n\n"
-
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+    return stream_response(runtime.stream_resume(req.conversation_id, resume_value), request,
+                           conversation_id=req.conversation_id)

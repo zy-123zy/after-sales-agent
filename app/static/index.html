@@ -449,6 +449,21 @@
     #send:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
     #send:disabled { background: #d8cbc0; cursor: not-allowed; box-shadow: none; }
     #send svg { width: 22px; height: 22px; display: block; }
+    #stop {
+      flex: none;
+      width: 44px; height: 44px;
+      border: 3px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+      cursor: pointer;
+      display: none;
+      place-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+    #stop.show { display: grid; }
+    #stop:hover { background: #4a4350; }
+    #stop svg { width: 18px; height: 18px; display: block; }
+    .stopped-note { margin-top: 6px; color: var(--muted); font-size: 12px; }
     .foot-note { text-align: center; color: var(--muted); font-size: 11px; margin: 10px 0 0; letter-spacing: .3px; }
   </style>
 </head>
@@ -480,6 +495,11 @@
             <rect x="8" y="9" width="2" height="2"/><rect x="10" y="3" width="2" height="2"/>
             <rect x="10" y="11" width="2" height="2"/><rect x="12" y="1" width="2" height="2"/>
             <rect x="12" y="13" width="2" height="2"/>
+          </svg>
+        </button>
+        <button id="stop" type="button" aria-label="停止生成" title="停止生成">
+          <svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor">
+            <rect x="4" y="4" width="8" height="8"/>
           </svg>
         </button>
       </div>
@@ -567,6 +587,8 @@
     const messagesEl = document.getElementById("messages");
     const inputEl = document.getElementById("input");
     const sendBtn = document.getElementById("send");
+    const stopBtn = document.getElementById("stop");
+    let currentAbort = null;   // 正在进行的流;点停止时 abort,浏览器断连 → 后端取消图执行
     const newChatBtn = document.getElementById("new-chat");
 
     for (const el of document.querySelectorAll("[data-cat]")) el.innerHTML = CAT_SVG;
@@ -642,7 +664,35 @@
     function setBusy(busy) {
       sendBtn.disabled = busy;
       inputEl.disabled = busy;
+      stopBtn.classList.toggle("show", busy);
       if (!busy) inputEl.focus();
+    }
+
+    function markStopped(bubble) {
+      bubble.className = "bubble";
+      if (!bubble.textContent.trim()) {
+        bubble.textContent = "已停止生成";
+        return;
+      }
+      const note = document.createElement("div");
+      note.className = "stopped-note";
+      note.textContent = "已停止生成";
+      bubble.appendChild(note);
+    }
+
+    // 跑一次流并统一处理"用户停止"(AbortError):停止是预期行为,不能报成"回复失败"
+    async function runStream(bubble, doFetch, failText) {
+      const ac = new AbortController();
+      currentAbort = ac;
+      try {
+        await streamInto(bubble, () => doFetch(ac.signal));
+      } catch (err) {
+        if (err && err.name === "AbortError") markStopped(bubble);
+        else { bubble.className = "bubble error"; bubble.textContent = failText; }
+      } finally {
+        if (currentAbort === ac) currentAbort = null;
+        setBusy(false);
+      }
     }
 
     // ---------- 轻量 markdown 渲染(零依赖,先转义再解析,防注入) ----------
@@ -1026,17 +1076,11 @@
       addRow("user").textContent = "选择订单 " + o.order_id;
       const nb = addRow("bot");
       setBusy(true);
-      try {
-        await streamInto(nb, () => fetch("/api/actions/resume", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ conversation_id: getConversationId(), order_id: o.order_id }),
-        }));
-      } catch (e) {
-        nb.className = "bubble error";
-        nb.textContent = "续跑失败,请稍后重试";
-      } finally {
-        setBusy(false);
-      }
+      await runStream(nb, (signal) => fetch("/api/actions/resume", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: getConversationId(), order_id: o.order_id }),
+        signal,
+      }), "续跑失败,请稍后重试");
     }
 
     // ch08:归属校验拒绝之后给的出路。这轮已经答完了,没有图等着续跑,所以走正常发消息那条路
@@ -1069,17 +1113,11 @@
           addRow("user").textContent = confirmed ? "确认提交工单" : "取消建单";
           const nb = addRow("bot");
           setBusy(true);
-          try {
-            await streamInto(nb, () => fetch("/api/actions/resume", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ conversation_id: getConversationId(), confirmed }),
-            }));
-          } catch (e) {
-            nb.className = "bubble error";
-            nb.textContent = "续跑失败,请稍后重试";
-          } finally {
-            setBusy(false);
-          }
+          await runStream(nb, (signal) => fetch("/api/actions/resume", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ conversation_id: getConversationId(), confirmed }),
+            signal,
+          }), "续跑失败,请稍后重试");
         });
         return btn;
       };
@@ -1183,18 +1221,12 @@
       addRow("user").textContent = message;
       setBusy(true);
       const bubble = addRow("bot");
-      try {
-        await streamInto(bubble, () => fetch("/api/chat", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: getUserId(), message, conversation_id: getConversationId() }),
-        }));
-      } catch (err) {
-        bubble.className = "bubble error";
-        bubble.textContent = "回复失败,请稍后重试";
-      } finally {
-        setBusy(false);
-        loadConversations();   // ch07:每轮后刷新侧栏(新会话入列/摘要标记更新)
-      }
+      await runStream(bubble, (signal) => fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: getUserId(), message, conversation_id: getConversationId() }),
+        signal,
+      }), "回复失败,请稍后重试");
+      loadConversations();   // ch07:每轮后刷新侧栏(新会话入列/摘要标记更新)
     }
 
     // ---------- ch07:会话侧栏(列表 / 切换 / 历史回载) ----------
@@ -1279,6 +1311,7 @@
     }
 
     sendBtn.addEventListener("click", () => send());
+    stopBtn.addEventListener("click", () => { if (currentAbort) currentAbort.abort(); });
     inputEl.addEventListener("input", autoGrow);
     inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {

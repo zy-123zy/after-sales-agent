@@ -1,81 +1,27 @@
-> 这份源码是一个 git 仓库，按章节分了分支。当前 `main` 是最终完整代码，
-> `git checkout ch01` … `git checkout ch09` 可以看每一章当时有哪些文件。
-> 早期分支只供对照阅读，里面会有指向后续章节的 import，不保证能直接运行。
+# 电商售后助手
 
-# MewHelp — 电商智能客服 Agent
+面向订单查询、物流跟踪、退货政策和退款办理的对话系统。用户问「这笔订单能退吗」时，助手可以查询订单并检索适用条款；用户决定申请退款后，系统可以在对话中展示订单选项和工单预览，等待用户确认。
 
-《AI Agent 智能客服实战》的配套源码。一个能查订单物流、答政策 FAQ、走退款子流程、
-挖知识补库、还能微调一个主题分类器的完整客服系统。
+## 对话与业务处理
 
-代码是随课程一章章长出来的，不分支：ch01 一个纯对话接口起步，到 ch10 收尾时是下面这套东西。
+FastAPI 接收聊天请求，LangGraph 根据意图和会话状态选择下一步。政策咨询进入知识检索流程，订单与物流查询调用业务工具。需要用户选择订单或确认工单时，流程暂停，前端将用户的选择送回当前会话继续处理。相关实现见[对话编排](app/graph)和[业务工具](app/tools)。
 
-## 技术栈
+聊天回复通过 SSE 推送。图执行任务与响应发送分别运行，即使上游工具暂时没有返回，连接也可以发送心跳。服务端检测到断开后会取消执行任务，并补齐尚未结束的工具调用记录，使用户能够在同一会话继续提问。实现见[流式响应处理](app/api/sse.py)。
 
-FastAPI + LangGraph / LangChain + SQLAlchemy / MySQL + Milvus。
+## 政策检索与评估
 
-聊天、嵌入、重排三组上游各自直连，没有网关那一层。模型名和地址都在 `.env` 里配
-(`CHAT_*` / `EMBED_*` / `RERANK_*` 三组)，换供应商、换模型不用改代码。
+知识库将售后政策切分为带有章节信息的片段，结合关键词和向量召回候选内容，再对结果重排。评估时区分用户要找的具体条款。例如，「怎么申请退款」对应办理步骤，只召回「哪些商品支持退货」仍会漏掉目标章节。[检索样例](tests/data/eval_mine.jsonl)记录预期章节，[评估脚本](scripts/run_eval_mine.py)按问题类型统计前五条结果的覆盖率和目标章节的倒数排名。
 
-## 跑起来
+## 本地启动
+
+需要 Docker、uv 和 Make。复制配置后，在 `.env` 里填好聊天、嵌入和重排服务的地址、模型名和密钥。
 
 ```bash
-cp .env.example .env      # 填 CHAT_* / EMBED_* / RERANK_* 三组
-docker compose up -d      # MySQL
-make seed                 # 灌业务测试数据
-make dev                  # 依赖容器 + MCP :8101/:8102 + 应用 :8000
+cp .env.example .env
+uv sync
+docker compose up -d
+make seed
+make dev
 ```
 
-浏览器打开 <http://localhost:8000> 就是聊天页。
-
-**详细的安装、配置、建知识库、常见问题，看飞书那篇「MewHelp 项目源码下载」**，
-这里只留一条能把服务拉起来的最短路径。两边写岔了以那篇为准。
-
-## 代码怎么组织
-
-| 位置 | 装的是什么 |
-| - | - |
-| `app/api/` | HTTP 入口。聊天、Agent、知识库录入、复核、验收页、成本看板 |
-| `app/graph/` | LangGraph 那张图。`state` 状态、`nodes` 节点、`routing` 分流规则、`build` 组装 |
-| `app/core/` | 单点能力。上游客户端、检索、重排、意图、指代、摘要、置信度、飞轮、可观测 |
-| `app/kb/` | 知识怎么进库。切块、嵌入、双写 MySQL 与 Milvus、去重、从对话里挖问答对 |
-| `app/tools/` | 工具系统。内置 `@tool`、MCP 客户端、注册表、统一执行引擎 |
-| `app/db/` | 表模型与仓储 |
-| `app/static/` | 前端页面。聊天、知识库录入、飞轮待审、观测与成本、主题分布、分类器验收 |
-| `mcp_servers/` | 两台业务 MCP Server，物流和售后各一台，独立进程 |
-| `sql/` | 各章的建表与迁移，容器首启按文件名顺序自动执行 |
-| `scripts/` | 建库、评估、微调这些离线活 |
-| `docs/superpowers/` | 各章的 spec 和 plan。课程实战篇教的就是这套流程，留着当范本 |
-| `primer/` | 前置篇两篇的配套例子（大模型是什么、Agent 怎么动起来），各自独立，跟项目其他代码没有依赖关系，`.env` 用同一份 |
-
-## 各章长出了什么，怎么验
-
-`make test` 跑全部单测，不打真实模型。下面这些要真服务在跑。
-
-| 章 | 这一章长出来的东西 | 验收 |
-| - | - | - |
-| ch01 | 流式对话、结构化提取 | `make eval` |
-| ch02 | 五个 `@tool` 业务工具，单轮 Function Calling | `make eval-agent` |
-| ch03 | 切块、嵌入、MySQL 与 Milvus 双写、对话挖知识 | `make kb-build` `make kb-vectorize` `make eval-retrieval` |
-| ch04 | 混合检索、RRF、重排、Query 改写、四策略评估 | `make smoke-rag` `make eval-rag` |
-| ch05 | LangGraph workflow 骨架 + 主力 Agent 的 ReAct 环 | `make eval-ch05` |
-| ch06 | 分流器、指代消解、退款子流程的 interrupt/resume | `make smoke-interrupt` `make eval-ch06` |
-| ch07 | 上下文管理。滑窗、摘要、前缀缓存 | `make eval-ch07` |
-| ch08 | 工具系统。MCP 动态发现、统一执行引擎、审计日志 | `make eval-ch08` |
-| ch09 | Langfuse 自部署、数据飞轮、成本账 | `make langfuse-up` `make flywheel` `make eval-flywheel` `make cost-report` |
-| ch10 | 主题分类器。语料、微调、阈值扫描、ONNX 推理服务 | `make ch10-corpus` `make ch10-train` `make ch10-eval` |
-
-每条命令的前置条件（哪些服务得先起、哪张表得先建）写在飞书那篇文档的「各章验收」段里。
-`make help` 也能看到带说明的完整目标清单。
-
-## 端口
-
-| 端口 | 是什么 |
-| - | - |
-| 8000 | 应用 |
-| 8101 / 8102 | 业务 MCP Server，物流 / 售后 |
-| 8110 | ch10 主题分类器推理服务（`make classifier-up` 之后） |
-| 3000 | Langfuse（`make langfuse-up` 之后） |
-| 19530 | Milvus |
-
-应用那几个页面：`/` 聊天、`/kb` 知识库录入、`/review` 飞轮待审、`/observability` 观测与成本、
-`/topics` 主题分布、`/acceptance` 分类器验收。
+打开 [聊天页](http://localhost:8000)。第一次试政策问答，另开一个终端执行 `make kb-build` 和 `make kb-vectorize`。建好索引后，用 `uv run python scripts/run_eval_mine.py` 跑上面的检索用例。更多配置见[部署说明](DEPLOY.md)。
